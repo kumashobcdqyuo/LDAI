@@ -20,7 +20,7 @@ import {
   Play,
   Sparkles,
 } from 'lucide-react';
-import { StudyRecord } from '@/lib/types';
+import { PlanReflection, StudyRecord } from '@/lib/types';
 import {
   minutesThisWeek,
   minutesThisMonth,
@@ -51,17 +51,33 @@ import { StudyCalendar } from '@/components/StudyCalendar';
 import { UpcomingPlans } from '@/components/UpcomingPlans';
 import { QuickStudyModal } from '@/components/QuickStudyModal';
 import { AiPlanModal } from '@/components/AiPlanModal';
+import { PlanReflectionModal } from '@/components/PlanReflectionModal';
 
 type Tab = 'dashboard' | 'plan' | 'calendar' | 'community' | 'chat';
 
 function App() {
   const { profile, updateName, signOut } = useAuth();
   const { users, myRecords, loading, addRecord, allSubjects, addSubject, removeSubject, reload: reloadStudyData } = useStudyData();
-  const { plans, createPlan, toggleTask, addTask: addPlanTask, setTaskSchedule, deletePlan } = useStudyPlans();
+  const { plans, createPlan, toggleTask, addTask: addPlanTask, setTaskSchedule, deletePlan, reopenPlan, saveReflection } = useStudyPlans();
 
   const handleToggleTask = async (planId: string, taskId: string) => {
     const result = await toggleTask(planId, taskId);
-    if (!result.error) await reloadStudyData();
+    if (!result.error) {
+      await reloadStudyData();
+      const plan = plans.find((p) => p.id === planId);
+      if (plan && plan.tasks.length > 0 && plan.tasks.every((t) => (t.id === taskId ? !t.done : t.done))) {
+        setPendingReflection({
+          planId,
+          planTitle: plan.title,
+          totalTasks: plan.tasks.length,
+          totalMinutes: plan.tasks.reduce((s, t) => s + t.targetMinutes, 0),
+          goodPoints: '',
+          badPoints: '',
+          nextAction: '',
+          rating: 3,
+        });
+      }
+    }
     return result;
   };
 
@@ -89,6 +105,7 @@ function App() {
   const [showQuickStudy, setShowQuickStudy] = useState(false);
   const [showAiPlan, setShowAiPlan] = useState(false);
   const [chatPrompt, setChatPrompt] = useState<string | null>(null);
+  const [pendingReflection, setPendingReflection] = useState<PlanReflection | null>(null);
 
   const weekMins = minutesThisWeek(myRecords);
   const monthMins = minutesThisMonth(myRecords);
@@ -100,10 +117,7 @@ function App() {
   const periodTotal = periodRecords.reduce((s, r) => s + r.minutes, 0);
   const periodLabel = PERIOD_OPTIONS.find((o) => o.value === period)?.label ?? '';
 
-  const activePlans = plans.filter((p) => {
-    const doneCount = p.tasks.filter((t) => t.done).length;
-    return doneCount < p.tasks.length;
-  });
+  const activePlans = plans.filter((p) => !p.completedAt);
 
   useEffect(() => {
     if (myRecords.length === 0 && loading) return;
@@ -399,6 +413,7 @@ function App() {
             onAddTask={addPlanTask}
             onSetTaskSchedule={setTaskSchedule}
             onDeletePlan={deletePlan}
+            onReopenPlan={reopenPlan}
             onFeedback={(plan: StudyPlan) => {
               const taskList = plan.tasks.map((t) => `${t.subject} ${t.targetMinutes}分`).join(', ');
               setChatPrompt(`学習計画「${plan.title}」のフィードバックをお願いします。\n目標: ${plan.goal ?? '未設定'}\n期間: ${plan.startDate}〜${plan.endDate ?? '未定'}\nタスク: ${taskList}\n進捗: ${plan.tasks.filter((t) => t.done).length}/${plan.tasks.length}完了\n\n現在のペース、学習時間、感想を踏まえて、計画の改善やアドバイスをお願いします。`);
@@ -417,6 +432,30 @@ function App() {
           />
         )}
       </main>
+
+      {/* Plan Reflection Modal (shown when a plan is completed) */}
+      {pendingReflection && (
+        <PlanReflectionModal
+          reflection={pendingReflection}
+          onClose={() => setPendingReflection(null)}
+          onSave={saveReflection}
+          onAskAi={(r) => {
+            setPendingReflection(null);
+            const ratingLabel = ['', '悪かった', 'いまいち', '普通', '良かった', 'とても良かった'][r.rating] ?? '普通';
+            const parts = [
+              `学習計画「${r.planTitle}」（全${r.totalTasks}タスク・合計${r.totalMinutes}分）を完了しました。`,
+              `評価: ${ratingLabel}（${r.rating}/5）`,
+              r.goodPoints && `良かった点: ${r.goodPoints}`,
+              r.badPoints && `うまくいかなかった点: ${r.badPoints}`,
+              r.nextAction && `次に試したいこと: ${r.nextAction}`,
+              '',
+              'この振り返りを踏まえて、次の学習計画のアドバイスをお願いします。',
+            ];
+            setChatPrompt(parts.filter(Boolean).join('\n'));
+            setTab('chat');
+          }}
+        />
+      )}
 
       {/* Quick Study Modal */}
       <QuickStudyModal

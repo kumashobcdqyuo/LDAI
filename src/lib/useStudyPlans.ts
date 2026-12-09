@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from './supabase';
 import { useAuth } from './auth';
-import { StudyPlan, StudyPlanTask } from './types';
+import { PlanReflection, StudyPlan, StudyPlanTask } from './types';
 import { todayStr } from './dateUtils';
 
 async function addTaskRecord(plan: StudyPlan, task: StudyPlanTask): Promise<string | null> {
@@ -26,6 +26,7 @@ interface PlanRow {
   goal: string | null;
   start_date: string;
   end_date: string | null;
+  completed_at: string | null;
 }
 
 interface TaskRow {
@@ -38,6 +39,7 @@ interface TaskRow {
 }
 
 const TASK_COLUMNS = 'id, plan_id, subject, target_minutes, done, scheduled_date';
+const PLAN_COLUMNS = 'id, title, goal, start_date, end_date, completed_at';
 
 function toTask(row: TaskRow): StudyPlanTask {
   return {
@@ -64,7 +66,7 @@ export function useStudyPlans() {
     setLoading(true);
 
     const [plansRes, tasksRes] = await Promise.all([
-      supabase.from('study_plans').select('id, title, goal, start_date, end_date').eq('user_id', user.id).order('created_at', { ascending: false }),
+      supabase.from('study_plans').select(PLAN_COLUMNS).eq('user_id', user.id).order('created_at', { ascending: false }),
       supabase.from('study_plan_tasks').select(TASK_COLUMNS).order('created_at', { ascending: true }),
     ]);
 
@@ -91,6 +93,7 @@ export function useStudyPlans() {
       goal: p.goal,
       startDate: p.start_date,
       endDate: p.end_date,
+      completedAt: p.completed_at,
       tasks: tasksByPlan.get(p.id) ?? [],
     }));
 
@@ -118,7 +121,7 @@ export function useStudyPlans() {
           start_date: plan.startDate,
           end_date: plan.endDate || null,
         })
-        .select('id, title, goal, start_date, end_date')
+        .select(PLAN_COLUMNS)
         .single();
 
       if (error) return { error: error.message };
@@ -130,6 +133,7 @@ export function useStudyPlans() {
         goal: planRow.goal,
         startDate: planRow.start_date,
         endDate: planRow.end_date,
+        completedAt: planRow.completed_at,
         tasks: [],
       };
 
@@ -208,9 +212,57 @@ export function useStudyPlans() {
         return { error: syncError };
       }
 
+      // All tasks done -> archive the plan (keep it in records, hide from UI)
+      if (newDone && plan.tasks.every((t) => t.id === taskId || t.done)) {
+        const completedAt = new Date().toISOString();
+        const { error: completeError } = await supabase
+          .from('study_plans')
+          .update({ completed_at: completedAt })
+          .eq('id', planId);
+        if (!completeError) {
+          setPlans((prev) =>
+            prev.map((p) => (p.id === planId ? { ...p, completedAt } : p)),
+          );
+        }
+      }
+
       return { error: null };
     },
     [plans],
+  );
+
+  const reopenPlan = useCallback(
+    async (planId: string): Promise<{ error: string | null }> => {
+      const { error } = await supabase
+        .from('study_plans')
+        .update({ completed_at: null })
+        .eq('id', planId);
+
+      if (error) return { error: error.message };
+
+      setPlans((prev) =>
+        prev.map((p) => (p.id === planId ? { ...p, completedAt: null } : p)),
+      );
+      return { error: null };
+    },
+    [],
+  );
+
+  const saveReflection = useCallback(
+    async (reflection: PlanReflection): Promise<{ error: string | null }> => {
+      const { error } = await supabase.from('plan_reflections').upsert(
+        {
+          plan_id: reflection.planId,
+          good_points: reflection.goodPoints,
+          bad_points: reflection.badPoints,
+          next_action: reflection.nextAction,
+          rating: reflection.rating,
+        },
+        { onConflict: 'plan_id' },
+      );
+      return { error: error ? error.message : null };
+    },
+    [],
   );
 
   const addTask = useCallback(
@@ -278,5 +330,5 @@ export function useStudyPlans() {
     [],
   );
 
-  return { plans, loading, createPlan, toggleTask, addTask, setTaskSchedule, deletePlan, reload: loadPlans };
+  return { plans, loading, createPlan, toggleTask, addTask, setTaskSchedule, deletePlan, reopenPlan, saveReflection, reload: loadPlans };
 }

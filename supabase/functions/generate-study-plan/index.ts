@@ -44,6 +44,14 @@ interface ChatFeedbackEntry {
   questionResponses?: QuestionResponse[] | null;
 }
 
+interface PlanReflectionEntry {
+  planTitle: string;
+  rating: number;
+  goodPoints: string;
+  badPoints: string;
+  nextAction: string;
+}
+
 interface PlanRequest {
   goal: string;
   startDate: string;
@@ -62,6 +70,7 @@ interface PlanRequest {
   notes?: string;
   memories?: ChatMemory[];
   feedbackMemories?: ChatFeedbackEntry[];
+  planReflections?: PlanReflectionEntry[];
 }
 
 function json(body: unknown, status = 200): Response {
@@ -121,6 +130,18 @@ function parseRequest(body: unknown): PlanRequest | string {
     notes: typeof b.notes === "string" ? b.notes.slice(0, 500) : undefined,
     memories: Array.isArray(b.memories) ? b.memories.filter((m) => m && typeof m.role === "string" && typeof m.content === "string").slice(0, 30) : undefined,
     feedbackMemories: Array.isArray(b.feedbackMemories) ? b.feedbackMemories.filter((f) => f && typeof f.rating === "string" && typeof f.messageContent === "string").slice(0, 20) : undefined,
+    planReflections: Array.isArray(b.planReflections)
+      ? b.planReflections
+          .filter((r): r is PlanReflectionEntry => !!r && typeof r.planTitle === "string" && typeof r.rating === "number")
+          .map((r) => ({
+            planTitle: r.planTitle.slice(0, 50),
+            rating: Math.max(1, Math.min(5, Math.round(r.rating))),
+            goodPoints: typeof r.goodPoints === "string" ? r.goodPoints.slice(0, 300) : "",
+            badPoints: typeof r.badPoints === "string" ? r.badPoints.slice(0, 300) : "",
+            nextAction: typeof r.nextAction === "string" ? r.nextAction.slice(0, 300) : "",
+          }))
+          .slice(0, 10)
+      : undefined,
   };
 }
 
@@ -246,6 +267,10 @@ function buildRuleBasedPlan(req: PlanRequest): GeneratedPlan {
     }
   }
 
+  if (req.planReflections && req.planReflections.length > 0) {
+    adviceParts.push(`過去に完了した計画の振り返り（${req.planReflections.length}件）を参考にしました。`);
+  }
+
   const baseAdvice = adviceParts.length > 0
     ? adviceParts.join(" ")
     : "1日の目標時間を科目ごとに配分しました。進み具合に合わせて調整してください。";
@@ -361,6 +386,21 @@ function buildPrompt(req: PlanRequest): string {
     }
   }
 
+  if (req.planReflections && req.planReflections.length > 0) {
+    lines.push("", "過去に完了した学習計画の振り返り（評価・良かった点・うまくいかなかった点・次に試したいこと）:");
+    for (const r of req.planReflections.slice(-10)) {
+      const details = [
+        r.goodPoints && `良かった点: ${r.goodPoints}`,
+        r.badPoints && `うまくいかなかった点: ${r.badPoints}`,
+        r.nextAction && `次に試したいこと: ${r.nextAction}`,
+      ].filter(Boolean).join("、") || "（記載なし）";
+      lines.push(`・「${r.planTitle}」評価${r.rating}/5: ${details}`);
+    }
+    lines.push(
+      "→ これらの振り返りを必ず次の計画に反映すること：評価が低かった要素（時間帯・分量・科目バランスなど）を避け、良かった点や次に試したいことを計画の配分に活かす。",
+    );
+  }
+
   if (req.previousPlan) {
     lines.push("", "前回提案した計画（JSON）:", JSON.stringify(req.previousPlan));
   }
@@ -378,6 +418,7 @@ function buildPrompt(req: PlanRequest): string {
     "・その他の要望は計画の配分や構成に必ず反映する",
     "・修正希望がある場合は、前回の計画と比較して必ず変更を加える",
     "・過去のフィードバックの詳細回答（分かりやすさ・役立ち度・自分に合っていたかのスコアや改善要望）を参考に、学習者が不満に思った点を改善する",
+    "・過去に完了した計画の振り返り（評価・良かった点・うまくいかなかった点）がある場合は、それを必ず次の計画に反映する",
     "・毎日同じ配分ではなく、曜日や進捗に応じて変化を持たせる",
     "・adviceには学習者の詳細条件やメモリを踏まえた個別的な内容を書く",
     "",

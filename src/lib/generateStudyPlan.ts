@@ -34,6 +34,14 @@ export interface ChatFeedbackEntry {
   questionResponses?: QuestionResponse[] | null;
 }
 
+export interface PlanReflectionEntry {
+  planTitle: string;
+  rating: number;
+  goodPoints: string;
+  badPoints: string;
+  nextAction: string;
+}
+
 export interface PlanRequestInput {
   goal: string;
   startDate: string;
@@ -52,6 +60,7 @@ export interface PlanRequestInput {
   notes?: string;
   memories?: ChatMemory[];
   feedbackMemories?: ChatFeedbackEntry[];
+  planReflections?: PlanReflectionEntry[];
 }
 
 export interface GeneratePlanResult {
@@ -110,6 +119,35 @@ export async function fetchChatFeedback(): Promise<ChatFeedbackEntry[]> {
       messageContent: f.message_content,
       questionResponses: f.question_responses ?? null,
     }));
+}
+
+export async function fetchPlanReflections(): Promise<PlanReflectionEntry[]> {
+  const { data, error } = await supabase
+    .from('plan_reflections')
+    .select('rating, good_points, bad_points, next_action, created_at, study_plans(title)')
+    .order('created_at', { ascending: false })
+    .limit(10);
+
+  if (error || !data) return [];
+  return (data as unknown as {
+    rating: number;
+    good_points: string;
+    bad_points: string;
+    next_action: string;
+    study_plans: { title: string } | { title: string }[] | null;
+  }[])
+    .reverse()
+    .map((r) => {
+      const plan = r.study_plans;
+      const title = Array.isArray(plan) ? plan[0]?.title : plan?.title;
+      return {
+        planTitle: title ?? '学習計画',
+        rating: r.rating,
+        goodPoints: r.good_points,
+        badPoints: r.bad_points,
+        nextAction: r.next_action,
+      };
+    });
 }
 
 export async function generateStudyPlan(input: PlanRequestInput): Promise<GeneratePlanResult> {

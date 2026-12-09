@@ -36,5 +36,17 @@ export interface StudyPlan {
   goal: string | null;
   startDate: string;
   endDate: string | null;
+  completedAt: string | null;
   tasks: StudyPlanTask[];
+}
+
+export interface PlanReflection {
+  planId: string;
+  planTitle: string;
+  totalTasks: number;
+  totalMinutes: number;
+  goodPoints: string;
+  badPoints: string;
+  nextAction: string;
+  rating: number; // 1-5
 }

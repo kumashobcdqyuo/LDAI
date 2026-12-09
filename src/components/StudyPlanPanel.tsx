@@ -12,6 +12,9 @@ import {
   X,
   Check,
   MessageSquare,
+  Archive,
+  ChevronDown,
+  RotateCcw,
 } from 'lucide-react';
 import { StudyPlan, StudyPlanTask } from '@/lib/types';
 import { todayStr } from '@/lib/dateUtils';
@@ -30,6 +33,7 @@ interface StudyPlanPanelProps {
   onAddTask: (planId: string, subject: string, targetMinutes: number) => Promise<{ error: string | null }>;
   onSetTaskSchedule: (planId: string, taskId: string, scheduledDate: string | null) => Promise<{ error: string | null }>;
   onDeletePlan: (planId: string) => Promise<{ error: string | null }>;
+  onReopenPlan?: (planId: string) => Promise<{ error: string | null }>;
   onFeedback?: (plan: StudyPlan) => void;
 }
 
@@ -41,9 +45,14 @@ export function StudyPlanPanel({
   onAddTask,
   onSetTaskSchedule,
   onDeletePlan,
+  onReopenPlan,
   onFeedback,
 }: StudyPlanPanelProps) {
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(false);
+
+  const activePlans = plans.filter((p) => !p.completedAt);
+  const completedPlans = plans.filter((p) => p.completedAt);
 
   if (showCreateForm) {
     return (
@@ -61,7 +70,7 @@ export function StudyPlanPanel({
     );
   }
 
-  if (plans.length === 0) {
+  if (activePlans.length === 0 && completedPlans.length === 0) {
     return (
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center">
         <div className="w-14 h-14 bg-teal-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
@@ -96,7 +105,7 @@ export function StudyPlanPanel({
         </button>
       </div>
 
-      {plans.map((plan) => (
+      {activePlans.map((plan) => (
         <PlanCard
           key={plan.id}
           plan={plan}
@@ -108,6 +117,41 @@ export function StudyPlanPanel({
           onFeedback={onFeedback}
         />
       ))}
+
+      {completedPlans.length > 0 && (
+        <div>
+          <button
+            onClick={() => setShowCompleted((v) => !v)}
+            className="w-full flex items-center justify-between bg-white rounded-2xl shadow-sm border border-gray-100 px-5 py-3.5 text-left"
+          >
+            <span className="flex items-center gap-2 text-sm font-bold text-gray-500">
+              <Archive className="w-4 h-4" />
+              完了した計画（{completedPlans.length}）
+            </span>
+            <ChevronDown
+              className={`w-4 h-4 text-gray-400 transition-transform ${showCompleted ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {showCompleted && (
+            <div className="space-y-4 mt-4">
+              {completedPlans.map((plan) => (
+                <PlanCard
+                  key={plan.id}
+                  plan={plan}
+                  subjects={subjects}
+                  onToggleTask={onToggleTask}
+                  onAddTask={onAddTask}
+                  onSetTaskSchedule={onSetTaskSchedule}
+                  onDeletePlan={onDeletePlan}
+                  onReopenPlan={onReopenPlan}
+                  onFeedback={onFeedback}
+                  archived
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -119,7 +163,9 @@ function PlanCard({
   onAddTask,
   onSetTaskSchedule,
   onDeletePlan,
+  onReopenPlan,
   onFeedback,
+  archived = false,
 }: {
   plan: StudyPlan;
   subjects: string[];
@@ -127,7 +173,9 @@ function PlanCard({
   onAddTask: (planId: string, subject: string, targetMinutes: number) => Promise<{ error: string | null }>;
   onSetTaskSchedule: (planId: string, taskId: string, scheduledDate: string | null) => Promise<{ error: string | null }>;
   onDeletePlan: (planId: string) => Promise<{ error: string | null }>;
+  onReopenPlan?: (planId: string) => Promise<{ error: string | null }>;
   onFeedback?: (plan: StudyPlan) => void;
+  archived?: boolean;
 }) {
   const [showAddTask, setShowAddTask] = useState(false);
   const [newSubject, setNewSubject] = useState(subjects[0] ?? '');
@@ -164,10 +212,13 @@ function PlanCard({
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+    <div className={`bg-white rounded-2xl shadow-sm border p-5 ${archived ? 'border-teal-100 opacity-90' : 'border-gray-100'}`}>
       <div className="flex items-start justify-between mb-3">
         <div className="flex-1 min-w-0">
-          <h3 className="font-bold text-gray-800 text-base">{plan.title}</h3>
+          <h3 className="font-bold text-gray-800 text-base flex items-center gap-2">
+            {archived && <Archive className="w-4 h-4 text-teal-500 shrink-0" />}
+            {plan.title}
+          </h3>
           {plan.goal && (
             <p className="text-sm text-gray-500 mt-1">{plan.goal}</p>
           )}
@@ -266,7 +317,7 @@ function PlanCard({
       {error && <p className="text-sm text-red-500 mt-2">{error}</p>}
 
       <div className="flex items-center gap-3 mt-3">
-        {!showAddTask && (
+        {!showAddTask && !archived && (
           <button
             onClick={() => {
               setNewSubject(subjects[0] ?? '');
@@ -276,6 +327,19 @@ function PlanCard({
           >
             <Plus className="w-3.5 h-3.5" />
             タスクを追加
+          </button>
+        )}
+        {onReopenPlan && archived && (
+          <button
+            onClick={async () => {
+              setDeleteBusy(true);
+              await onReopenPlan(plan.id);
+              setDeleteBusy(false);
+            }}
+            className="inline-flex items-center gap-1 text-sm text-gray-500 font-medium hover:text-gray-700 transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            計画を再開
           </button>
         )}
         {onFeedback && (

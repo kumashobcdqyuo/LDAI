@@ -6,6 +6,7 @@ import {
   generateStudyPlan,
   fetchChatMemories,
   fetchChatFeedback,
+  fetchPlanReflections,
   GeneratedPlan,
   PlanRequestInput,
   ChatMemory,
@@ -86,6 +87,7 @@ export function AiPlanModal({ subjects, onClose, onSave }: AiPlanModalProps) {
     try {
       const memories = await fetchChatMemories();
       const feedbackMemories = await fetchChatFeedback();
+      const planReflections = await fetchPlanReflections();
       const result = await generateStudyPlan({
         goal: goal.trim(),
         startDate,
@@ -103,10 +105,13 @@ export function AiPlanModal({ subjects, onClose, onSave }: AiPlanModalProps) {
         notes: notes.trim() || undefined,
         memories: memories.length > 0 ? memories : undefined,
         feedbackMemories: feedbackMemories.length > 0 ? feedbackMemories : undefined,
+        planReflections: planReflections.length > 0 ? planReflections : undefined,
       });
       setPlan(result.plan);
       setUsedAi(result.source === 'ai');
-      setUsedMemories(memories.length > 0 || feedbackMemories.length > 0);
+      setUsedMemories(
+        memories.length > 0 || feedbackMemories.length > 0 || planReflections.length > 0,
+      );
       setFeedback('');
       setStep('preview');
     } catch (err) {
