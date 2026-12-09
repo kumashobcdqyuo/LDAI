@@ -17,7 +17,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { StudyPlan, StudyPlanTask } from '@/lib/types';
-import { todayStr } from '@/lib/dateUtils';
+import { todayStr, formatDateJa } from '@/lib/dateUtils';
 
 interface StudyPlanPanelProps {
   plans: StudyPlan[];
@@ -126,7 +126,7 @@ export function StudyPlanPanel({
           >
             <span className="flex items-center gap-2 text-sm font-bold text-gray-500">
               <Archive className="w-4 h-4" />
-              完了した計画（{completedPlans.length}）
+              過去の学習計画履歴（{completedPlans.length}）
             </span>
             <ChevronDown
               className={`w-4 h-4 text-gray-400 transition-transform ${showCompleted ? 'rotate-180' : ''}`}
@@ -227,6 +227,12 @@ function PlanCard({
               <Calendar className="w-3 h-3" />
               {plan.startDate}〜{plan.endDate ?? '未定'}
             </span>
+            {plan.completedAt && (
+              <span className="flex items-center gap-1 text-teal-500">
+                <CheckCircle className="w-3 h-3" />
+                {formatDateJa(plan.completedAt)}に完了
+              </span>
+            )}
           </div>
         </div>
         <button
@@ -264,7 +270,7 @@ function PlanCard({
 
       {/* Tasks */}
       <div className="space-y-2">
-        {plan.tasks.map((task) => (
+        {plan.tasks.filter((t) => !archived || t.done).map((task) => (
           <TaskRowItem
             key={task.id}
             task={task}
