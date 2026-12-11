@@ -19,6 +19,7 @@ import {
   Timer,
   Play,
   Sparkles,
+  Brain,
 } from 'lucide-react';
 import { PlanReflection, StudyRecord } from '@/lib/types';
 import {
@@ -52,11 +53,12 @@ import { UpcomingPlans } from '@/components/UpcomingPlans';
 import { QuickStudyModal } from '@/components/QuickStudyModal';
 import { AiPlanModal } from '@/components/AiPlanModal';
 import { PlanReflectionModal } from '@/components/PlanReflectionModal';
+import { PersonalityQuiz } from '@/components/PersonalityQuiz';
 
-type Tab = 'dashboard' | 'plan' | 'calendar' | 'community' | 'chat';
+type Tab = 'dashboard' | 'plan' | 'calendar' | 'community' | 'chat' | 'personality';
 
 function App() {
-  const { profile, updateName, signOut } = useAuth();
+  const { profile, updateName, updatePersonality, signOut } = useAuth();
   const { users, myRecords, loading, addRecord, allSubjects, addSubject, removeSubject, reload: reloadStudyData } = useStudyData();
   const { plans, createPlan, toggleTask, addTask: addPlanTask, setTaskSchedule, deletePlan, reopenPlan, saveReflection } = useStudyPlans();
 
@@ -260,6 +262,12 @@ function App() {
             icon={<MessageSquare className="w-4 h-4" />}
             label="AIチャット"
           />
+          <TabButton
+            active={tab === 'personality'}
+            onClick={() => setTab('personality')}
+            icon={<Brain className="w-4 h-4" />}
+            label="性格診断"
+          />
         </div>
       </nav>
 
@@ -422,11 +430,14 @@ function App() {
           />
         ) : tab === 'community' ? (
           <CommunityRanking users={users} />
+        ) : tab === 'personality' ? (
+          <PersonalityQuiz savedType={profile?.personality_type ?? null} onSave={updatePersonality} />
         ) : (
           <ChatPanel
             records={myRecords}
             userName={profile?.name}
             plans={plans}
+            personalityType={profile?.personality_type}
             initialPrompt={chatPrompt}
             onConsumePrompt={() => setChatPrompt(null)}
           />
@@ -469,6 +480,7 @@ function App() {
       {showAiPlan && (
         <AiPlanModal
           subjects={allSubjects}
+          personalityType={profile?.personality_type}
           onClose={() => setShowAiPlan(false)}
           onSave={handleSaveAiPlan}
         />

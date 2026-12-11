@@ -27,6 +27,7 @@ interface ChatPanelProps {
   records: StudyRecord[];
   userName?: string;
   plans?: StudyPlan[];
+  personalityType?: string | null;
   initialPrompt?: string | null;
   onConsumePrompt?: () => void;
 }
@@ -112,7 +113,7 @@ function makeTitle(text: string): string {
   return t.slice(0, 20) + '...';
 }
 
-export function ChatPanel({ records, userName, plans = [], initialPrompt = null, onConsumePrompt }: ChatPanelProps) {
+export function ChatPanel({ records, userName, plans = [], personalityType = null, initialPrompt = null, onConsumePrompt }: ChatPanelProps) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
@@ -467,6 +468,7 @@ export function ChatPanel({ records, userName, plans = [], initialPrompt = null,
             memo: r.memo,
           })),
           userName,
+          personalityType,
           plans: plans.map((p) => ({
             title: p.title,
             goal: p.goal,

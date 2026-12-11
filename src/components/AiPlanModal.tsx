@@ -14,6 +14,7 @@ import {
 
 interface AiPlanModalProps {
   subjects: string[];
+  personalityType?: string | null;
   onClose: () => void;
   onSave: (plan: GeneratedPlan) => Promise<{ error: string | null }>;
 }
@@ -31,7 +32,7 @@ function daysBetween(start: string, end: string): number {
   return Math.round((Date.parse(`${end}T00:00:00`) - Date.parse(`${start}T00:00:00`)) / 86400000) + 1;
 }
 
-export function AiPlanModal({ subjects, onClose, onSave }: AiPlanModalProps) {
+export function AiPlanModal({ subjects, personalityType = null, onClose, onSave }: AiPlanModalProps) {
   const [step, setStep] = useState<'form' | 'preview'>('form');
   const [goal, setGoal] = useState('');
   const [startDate, setStartDate] = useState(todayStr());
@@ -106,6 +107,7 @@ export function AiPlanModal({ subjects, onClose, onSave }: AiPlanModalProps) {
         memories: memories.length > 0 ? memories : undefined,
         feedbackMemories: feedbackMemories.length > 0 ? feedbackMemories : undefined,
         planReflections: planReflections.length > 0 ? planReflections : undefined,
+        personalityType: personalityType ?? undefined,
       });
       setPlan(result.plan);
       setUsedAi(result.source === 'ai');

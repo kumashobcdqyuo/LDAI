@@ -6,6 +6,7 @@ interface Profile {
   id: string;
   name: string;
   avatar_color: string;
+  personality_type: string | null;
 }
 
 interface AuthContextValue {
@@ -17,6 +18,7 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   updateName: (name: string) => Promise<{ error: string | null }>;
+  updatePersonality: (personalityType: string, answers: number[]) => Promise<{ error: string | null }>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -56,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function loadProfile(userId: string) {
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, name, avatar_color')
+      .select('id, name, avatar_color, personality_type')
       .eq('id', userId)
       .maybeSingle();
 
@@ -103,9 +105,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: null };
   }
 
+  async function updatePersonality(personalityType: string, answers: number[]): Promise<{ error: string | null }> {
+    if (!session?.user) return { error: 'セッションがありません' };
+    const { error } = await supabase
+      .from('profiles')
+      .update({ personality_type: personalityType, personality_answers: answers })
+      .eq('id', session.user.id);
+    if (error) return { error: error.message };
+    setProfile((prev) => (prev ? { ...prev, personality_type: personalityType } : prev));
+    return { error: null };
+  }
+
   return (
     <AuthContext.Provider
-      value={{ session, user: session?.user ?? null, profile, loading, signUp, signIn, signOut, updateName }}
+      value={{ session, user: session?.user ?? null, profile, loading, signUp, signIn, signOut, updateName, updatePersonality }}
     >
       {children}
     </AuthContext.Provider>

@@ -71,6 +71,7 @@ interface PlanRequest {
   memories?: ChatMemory[];
   feedbackMemories?: ChatFeedbackEntry[];
   planReflections?: PlanReflectionEntry[];
+  personalityType?: string;
 }
 
 function json(body: unknown, status = 200): Response {
@@ -142,6 +143,7 @@ function parseRequest(body: unknown): PlanRequest | string {
           }))
           .slice(0, 10)
       : undefined,
+    personalityType: typeof b.personalityType === "string" ? b.personalityType.slice(0, 30) : undefined,
   };
 }
 
@@ -357,6 +359,13 @@ function buildPrompt(req: PlanRequest): string {
     `対象科目: ${req.subjects.join("、")}`,
   ];
 
+  if (req.personalityType) {
+    lines.push(`学習者の性格タイプ（性格診断の結果）: ${req.personalityType}`);
+    lines.push(
+      "→ この性格タイプに合った計画にすること：得意な進め方を活かし、苦手な要素には無理のない配慮を入れる。",
+    );
+  }
+
   if (req.level) lines.push(`現在のレベル: ${req.level}`);
   if (req.weakSubjects && req.weakSubjects.length > 0) lines.push(`苦手な科目: ${req.weakSubjects.join("、")}`);
   if (req.strongSubjects && req.strongSubjects.length > 0) lines.push(`得意な科目: ${req.strongSubjects.join("、")}`);
@@ -419,6 +428,7 @@ function buildPrompt(req: PlanRequest): string {
     "・修正希望がある場合は、前回の計画と比較して必ず変更を加える",
     "・過去のフィードバックの詳細回答（分かりやすさ・役立ち度・自分に合っていたかのスコアや改善要望）を参考に、学習者が不満に思った点を改善する",
     "・過去に完了した計画の振り返り（評価・良かった点・うまくいかなかった点）がある場合は、それを必ず次の計画に反映する",
+    "・性格診断の結果がある場合は、そのタイプに合った計画リズム・分量・科目の進め方にする",
     "・毎日同じ配分ではなく、曜日や進捗に応じて変化を持たせる",
     "・adviceには学習者の詳細条件やメモリを踏まえた個別的な内容を書く",
     "",

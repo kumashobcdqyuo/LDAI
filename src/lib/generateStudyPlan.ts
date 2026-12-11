@@ -61,6 +61,7 @@ export interface PlanRequestInput {
   memories?: ChatMemory[];
   feedbackMemories?: ChatFeedbackEntry[];
   planReflections?: PlanReflectionEntry[];
+  personalityType?: string;
 }
 
 export interface GeneratePlanResult {
