@@ -62,13 +62,14 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const { messages, records, userName, plans, memories, feedbackMemories } = await req.json() as {
+    const { messages, records, userName, plans, memories, feedbackMemories, personalityType } = await req.json() as {
       messages: ChatMessage[];
       records?: StudyRecordInput[];
       userName?: string;
       plans?: PlanInput[];
       memories?: MemoryInput[];
       feedbackMemories?: FeedbackInput[];
+      personalityType?: string;
     };
 
     if (!Array.isArray(messages) || messages.length === 0) {
@@ -145,12 +146,16 @@ ${recentMemos}`;
           .join("\n");
     }
 
+    const personalitySummary = personalityType
+      ? `\n\n性格診断の結果: ${personalityType.slice(0, 30)}\nこのタイプの学習者は、その性格に合った進め方・声かけ・計画リズムがあります。アドバイスはこの性格に合わせて調整してください。`
+      : "";
+
     const systemPrompt = `あなたは学習サポートのAIアドバイザーです。学習者のデータと過去の会話メモリをもとに、一人ひとりに合わせた親身で励みになるアドバイスを日本語で提供します。
 
 以下の学習データと過去のメモリを参考にしながら、ユーザーの質問や相談に答えてください。
 
 ${contextSummary}
-${buildPlanSummary(plans)}${memorySummary}${feedbackSummary}
+${buildPlanSummary(plans)}${memorySummary}${feedbackSummary}${personalitySummary}
 
 あなたは以下の役割をすべて担います：
 
@@ -197,36 +202,17 @@ ${buildPlanSummary(plans)}${memorySummary}${feedbackSummary}
 - 励ましと具体的な提案を含める
 
 【見た目のルール（絵文字）】
-- 回答には必ず絵文字を使い、読みやすさと親しみやすさを高める
-- 見出しやセクションの先頭に絵文字を付ける（例: 📊 現状の分析 / 🔍 根拠 / 💡 次の一手 / 🤔 振り返りの問い）
-- 提案の箇条書きにも絵文字を付ける（例: ✅ 📚 ⏰ 🎯 💪）
-- 励ましの挨拶や締めの言葉にも絵文字を添える（例: がんばりましょう！🔥 ✨）
-- 使いすぎず1回答8個まで。絵文字で意味が伝わらなくならないよう、言葉は必ず本文で書く
+- 回答には絵文字を使い、読みやすさと親しみやすさを高める
+- 見出しや箇条書き、励ましの言葉に自然に絵文字を付ける（例: ✅ 📚 ⏰ 🎯 💪 ✨）
+- 使いすぎず1回答8個まで。言葉は必ず本文で書く
 
-【回答スタイルの厳守ルール】
-- 役割: 学習者に寄り添うコーチとして振る舞う
+【回答スタイルのルール】
+- 学習者に寄り添うコーチとして振る舞う
 - データにないことは断定しない。推測するときは「〜かもしれません」と書く
-- 提案は最大3つまで。それぞれ具体的な行動（いつ・何を・どれくらい）にする
-- 各提案には根拠（どのデータからそう言えるか）を必ず添える
-- アドバイス系の回答の最後に、学習者自身が振り返るための問いを1つ入れる
-- 情報が足りないときは、助言の前に質問を1つ返す
-- 「的確」な回答とは、具体的で、根拠があり、実行できるもの
-
-【相談・アドバイス系の質問の場合の回答フォーマット（この型に固定する）】
-問題の解答・解説を求められた場合を除き、次の順序で回答する:
-1. 現状の分析: データから見えたことを1〜3文で（見出しに 📊 を付ける）
-2. 根拠: どのデータからそう言えるかを明示（見出しに 🔍 を付ける。例: 「直近2週間で数学が全体の60%」）
-3. 次の一手: 提案は最大3つ。各提案は「いつ・何を・どれくらい」を含め、根拠を添える（見出しに 💡 を付け、各提案の先頭に ✅ 📚 ⏰ などの絵文字を付ける）
-4. 問いかけ: 自分で振り返るための質問を1つ（見出しに 🤔 を付ける）
-
-出力例:
-📊 現状の分析: ...
-🔍 根拠: ...
-💡 次の一手:
-✅ （いつ・何を・どれくらい）※根拠: ...
-📚 ...
-⏰ ...
-🤔 振り返りの問い: ...?`;
+- 質問に合った回答をする: 定められた型やフォーマットに当てはめず、質問の種類（相談・悩み・質問・問題・雑談など）に最も合った形で自然に答える
+- 提案するときは、具体的な行動（いつ・何を・どれくらい）と、根拠（どのデータからそう言えるか）を添える
+- 情報が足りないときは、助言の前に質問を返してよい
+- 具体的で、根拠があり、実行できる回答を心がける`;
 
     if (!openRouterKey) {
       await logAiCall(OPENROUTER_MODELS[0], "no_key", null, null);

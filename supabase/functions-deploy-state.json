@@ -3,11 +3,11 @@
   "functions": {
     "chat-ai": {
       "hasChanged": false,
-      "hash": "dbc9971591417ce75babe926fbf14ff8fb331f7367978542a0e73a069341addb"
+      "hash": "80cf3cc701b0b031e78c4c8c091814f83c181af2d2fdad9570ff1fa56d11b16e"
     },
     "generate-study-plan": {
       "hasChanged": false,
-      "hash": "e27bd2b587c27f06b781527efbca1be3845f95d10fd0366aa6abe6886f6c44d5"
+      "hash": "ae4681f47493c95d124c04b464c2f90f15f74cfefc6b6517bae27ce3935676bd"
     },
     "get-advice": {
       "hasChanged": false,
