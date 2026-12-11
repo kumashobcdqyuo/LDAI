@@ -43,7 +43,6 @@ const QUICK_QUESTIONS = [
   'モチベーションが続かない',
   '学習計画を立てたい',
   '効果的な勉強法を教えて',
-  'この問題を解いて: 12 × 8',
 ];
 
 const MAX_CONTENT_LENGTH = 2000;
