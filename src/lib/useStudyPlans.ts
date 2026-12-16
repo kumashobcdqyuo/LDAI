@@ -6,7 +6,8 @@ import { todayStr } from './dateUtils';
 
 async function addTaskRecord(plan: StudyPlan, task: StudyPlanTask): Promise<string | null> {
   const { error } = await supabase.from('study_records').insert({
-    date: todayStr(),
+    // カレンダーで予定日を設定したタスクは、その予定日の学習時間としてカウントする
+    date: task.scheduledDate ?? todayStr(),
     subject: task.subject,
     minutes: task.targetMinutes,
     memo: plan.title,
