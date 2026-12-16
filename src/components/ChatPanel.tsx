@@ -489,7 +489,17 @@ export function ChatPanel({ records, userName, plans = [], personalityType = nul
       }
 
       const data = await response.json();
-      const reply = data.reply ?? 'すみません、回答できませんでした。';
+      const rawReply = data.reply ?? 'すみません、回答できませんでした。';
+      // AIがMarkdown装飾（#、*、|、<br>、コードブロック）を返しても画面にそのまま出ないように整形
+      const reply = rawReply
+        .replace(/```[a-z]*\n?/gi, '')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/^#{1,6}\s*/gm, '')
+        .replace(/\*\*/g, '')
+        .replace(/(?<!\*)\*(?!\*)/g, '')
+        .replace(/^\s*\|/gm, '')
+        .replace(/──+/g, '──')
+        .trim();
       setMessages([...newMessages, { role: 'assistant', content: reply }]);
 
       await saveMessages(conversationId!, text.trim(), reply);
